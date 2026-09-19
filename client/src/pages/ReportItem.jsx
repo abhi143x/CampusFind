@@ -1,7 +1,7 @@
 // src/pages/ReportItem.jsx
 // Protected page for reporting a lost or found item
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
@@ -11,6 +11,7 @@ const CATEGORIES = ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing'
 const ReportItem = () => {
   const navigate = useNavigate();
   const { isAuth } = useAuth();
+  const fileInputRef = useRef(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -20,15 +21,67 @@ const ReportItem = () => {
     type: 'lost',
     location: '',
     date: new Date().toISOString().split('T')[0], // Today's date as default
-    image: '',
   });
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
     if (error) setError('');
+  };
+
+  // ─── Image Handlers ──────────────────────────────────────────────────────────
+  const handleImageSelect = (file) => {
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file (JPG, PNG, GIF, or WebP).');
+      return;
+    }
+
+    // Validate file size (5 MB)
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image must be smaller than 5 MB.');
+      return;
+    }
+
+    setImageFile(file);
+    setError('');
+
+    // Create preview
+    const reader = new FileReader();
+    reader.onload = (e) => setImagePreview(e.target.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileInputChange = (e) => {
+    handleImageSelect(e.target.files[0]);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragActive(false);
+    handleImageSelect(e.dataTransfer.files[0]);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setDragActive(true);
+  };
+
+  const handleDragLeave = () => {
+    setDragActive(false);
+  };
+
+  const removeImage = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSubmit = async (e) => {
@@ -37,11 +90,18 @@ const ReportItem = () => {
     setError('');
 
     try {
-      const payload = {
-        ...formData,
-        // Only include image if URL is provided
-        image: formData.image.trim() || null,
-      };
+      // Use FormData for multipart upload
+      const payload = new FormData();
+      payload.append('title', formData.title);
+      payload.append('description', formData.description);
+      payload.append('category', formData.category);
+      payload.append('type', formData.type);
+      payload.append('location', formData.location);
+      payload.append('date', formData.date);
+
+      if (imageFile) {
+        payload.append('image', imageFile);
+      }
 
       const response = await api.post('/items', payload);
       console.log(`✅ Item reported: "${response.data.title}"`);
@@ -217,21 +277,82 @@ const ReportItem = () => {
               />
             </div>
 
-            {/* Image URL */}
+            {/* ─── Image Upload ───────────────────────────────────────────────── */}
             <div>
-              <label htmlFor="item-image" className="label">
-                Image URL <span className="text-gray-400 font-normal">(optional)</span>
+              <label className="label">
+                Item Photo <span className="text-gray-400 font-normal">(optional)</span>
               </label>
+
+              {!imagePreview ? (
+                <div
+                  onDrop={handleDrop}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-200 ${
+                    dragActive
+                      ? 'border-blue-500 bg-blue-50'
+                      : 'border-gray-200 hover:border-blue-400 hover:bg-gray-50'
+                  }`}
+                >
+                  <div className="flex flex-col items-center gap-3">
+                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-colors ${
+                      dragActive ? 'bg-blue-100 text-blue-600' : 'bg-gray-100 text-gray-400'
+                    }`}>
+                      <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-700">
+                        {dragActive ? 'Drop your image here' : 'Click to upload or drag and drop'}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-1">JPG, PNG, GIF or WebP • Max 5 MB</p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="relative rounded-xl overflow-hidden border border-gray-200 group">
+                  <img
+                    src={imagePreview}
+                    alt="Preview"
+                    className="w-full h-48 object-cover"
+                  />
+                  {/* Overlay with file info and remove button */}
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
+                    <button
+                      type="button"
+                      onClick={removeImage}
+                      className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 backdrop-blur-sm text-red-600 px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-lg hover:bg-white"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      Remove
+                    </button>
+                  </div>
+                  {/* File name bar */}
+                  <div className="absolute bottom-0 left-0 right-0 bg-white/90 backdrop-blur-sm px-4 py-2 flex items-center gap-2">
+                    <svg className="w-4 h-4 text-green-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span className="text-xs font-medium text-gray-700 truncate">{imageFile?.name}</span>
+                    <span className="text-xs text-gray-400 ml-auto flex-shrink-0">
+                      {(imageFile?.size / 1024 / 1024).toFixed(1)} MB
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <input
-                id="item-image"
-                type="url"
-                name="image"
-                value={formData.image}
-                onChange={handleChange}
-                placeholder="https://example.com/image.jpg"
-                className="input"
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileInputChange}
+                className="hidden"
+                id="item-image-upload"
               />
-              <p className="text-xs text-gray-400 mt-1.5">Paste a direct image URL. A photo helps others identify the item.</p>
+              <p className="text-xs text-gray-400 mt-1.5">A photo helps others identify the item faster.</p>
             </div>
 
             {/* Submit Button */}

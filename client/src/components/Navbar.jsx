@@ -68,9 +68,14 @@ const Navbar = () => {
                   }`}
                   aria-expanded={dropdownOpen}
                 >
-                  {/* Avatar Initial */}
-                  <div className="w-8 h-8 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-sm flex-shrink-0">
-                    {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                  {/* Avatar */}
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-sm flex-shrink-0 overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-600">
+                    {user?.profilePic ? (
+                      <img src={user.profilePic} alt={user.name} className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'block'; }} />
+                    ) : null}
+                    <span style={{ display: user?.profilePic ? 'none' : 'block' }}>
+                      {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                    </span>
                   </div>
 
                   {/* Name */}

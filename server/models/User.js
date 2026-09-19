@@ -34,6 +34,12 @@ const userSchema = new mongoose.Schema({
     default: 'student',
   },
 
+  // Optional profile picture URL (Cloudinary)
+  profilePic: {
+    type: String,
+    default: null,
+  },
+
   // Timestamp of account creation
   createdAt: {
     type: Date,

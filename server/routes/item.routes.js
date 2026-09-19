@@ -4,6 +4,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth.middleware');
+const { uploadItemImage } = require('../middleware/upload.middleware');
 const {
   getAllItems,
   getItemById,
@@ -17,13 +18,13 @@ const {
 router.get('/', getAllItems);
 
 // POST /api/items       — Create new item report (requires auth)
-router.post('/', protect, createItem);
+router.post('/', protect, uploadItemImage, createItem);
 
 // GET  /api/items/:id   — Get single item by ID
 router.get('/:id', getItemById);
 
 // PUT  /api/items/:id   — Update item (requires auth — owner or admin)
-router.put('/:id', protect, updateItem);
+router.put('/:id', protect, uploadItemImage, updateItem);
 
 // PATCH /api/items/:id/status — Update item status (requires auth — owner or admin)
 router.patch('/:id/status', protect, updateItemStatus);

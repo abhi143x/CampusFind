@@ -21,6 +21,7 @@ const generateToken = (user) => {
       name: user.name,
       email: user.email,
       role: user.role,
+      profilePic: user.profilePic || null,
     },
     process.env.JWT_SECRET,
     { expiresIn: '7d' } // Token valid for 7 days
@@ -70,6 +71,7 @@ const register = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        profilePic: user.profilePic || null,
       },
     });
   } catch (error) {
@@ -114,6 +116,7 @@ const login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        profilePic: user.profilePic || null,
       },
     });
   } catch (error) {
@@ -123,15 +126,30 @@ const login = async (req, res) => {
 };
 
 // GET /api/auth/me
-const getCurrentUser = (req, res) => {
-  res.status(200).json({
-    user: {
-      id: req.user.id,
-      name: req.user.name,
-      email: req.user.email,
-      role: req.user.role,
-    },
-  });
+const getCurrentUser = async (req, res) => {
+  try {
+    // Fetch fresh user data from DB to get the latest profilePic
+    const freshUser = await User.findById(req.user.id).select('-password');
+    res.status(200).json({
+      user: {
+        id: freshUser._id,
+        name: freshUser.name,
+        email: freshUser.email,
+        role: freshUser.role,
+        profilePic: freshUser.profilePic || null,
+      },
+    });
+  } catch (error) {
+    res.status(200).json({
+      user: {
+        id: req.user.id,
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+        profilePic: req.user.profilePic || null,
+      },
+    });
+  }
 };
 
 // POST /api/auth/logout
@@ -159,6 +177,11 @@ const updateProfile = async (req, res) => {
     // Update name if provided
     if (name && name.trim()) {
       user.name = name.trim();
+    }
+
+    // Update profile picture if a file was uploaded
+    if (req.file) {
+      user.profilePic = req.file.path;
     }
 
     // Update password if requested
@@ -195,6 +218,7 @@ const updateProfile = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        profilePic: user.profilePic || null,
       },
     });
   } catch (error) {

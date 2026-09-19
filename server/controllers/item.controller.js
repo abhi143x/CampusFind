@@ -86,7 +86,7 @@ const createItem = async (req, res) => {
       type,
       location,
       date: date || Date.now(),
-      image: image || null,
+      image: req.file ? req.file.path : (image || null),
       reportedBy: req.user.id, // From auth middleware
     });
 
@@ -128,6 +128,11 @@ const updateItem = async (req, res) => {
     const updates = Object.fromEntries(
       Object.entries(req.body).filter(([field]) => editableItemFields.includes(field))
     );
+
+    // Handle image file upload
+    if (req.file) {
+      updates.image = req.file.path;
+    }
 
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({ message: 'No permitted item fields were provided.' });

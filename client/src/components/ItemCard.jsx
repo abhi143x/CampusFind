@@ -79,7 +79,7 @@ const ItemCard = ({ item }) => {
           <img
             src={image}
             alt={title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
             onError={(e) => {
               // Fallback if image fails to load
               e.target.style.display = 'none';

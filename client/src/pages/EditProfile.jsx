@@ -1,7 +1,7 @@
 // src/pages/EditProfile.jsx
-// User profile settings: edit display name and change password
+// User profile settings: edit display name, profile picture, and change password
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
@@ -9,6 +9,14 @@ import { useAuth } from '../context/AuthContext';
 const EditProfile = () => {
   const { user, updateUser } = useAuth();
   const navigate = useNavigate();
+  const fileInputRef = useRef(null);
+
+  // Profile picture state
+  const [picFile, setPicFile] = useState(null);
+  const [picPreview, setPicPreview] = useState(null);
+  const [picLoading, setPicLoading] = useState(false);
+  const [picSuccess, setPicSuccess] = useState('');
+  const [picError, setPicError] = useState('');
 
   // Name form state
   const [name, setName] = useState(user?.name || '');
@@ -27,6 +35,56 @@ const EditProfile = () => {
   const [passLoading, setPassLoading] = useState(false);
   const [passSuccess, setPassSuccess] = useState('');
   const [passError, setPassError] = useState('');
+
+  // ─── Profile Picture Handlers ──────────────────────────────────────────────
+  const handlePicSelect = (file) => {
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setPicError('Please select an image file.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPicError('Image must be smaller than 5 MB.');
+      return;
+    }
+
+    setPicFile(file);
+    setPicError('');
+    setPicSuccess('');
+
+    const reader = new FileReader();
+    reader.onload = (e) => setPicPreview(e.target.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handlePicUpload = async () => {
+    if (!picFile) return;
+    setPicLoading(true);
+    setPicSuccess('');
+    setPicError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('profilePic', picFile);
+
+      const res = await api.put('/auth/profile', formData);
+      updateUser(res.data.user);
+      setPicSuccess('Profile picture updated successfully!');
+      setPicFile(null);
+      setPicPreview(null);
+    } catch (err) {
+      setPicError(err.response?.data?.message || 'Failed to update profile picture.');
+    } finally {
+      setPicLoading(false);
+    }
+  };
+
+  const removePicPreview = () => {
+    setPicFile(null);
+    setPicPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   // Handle name update
   const handleNameSubmit = async (e) => {
@@ -85,6 +143,9 @@ const EditProfile = () => {
     }
   };
 
+  // Current avatar source (preview → saved → initials)
+  const avatarSrc = picPreview || user?.profilePic;
+
   return (
     <div className="min-h-screen bg-gray-50 py-10">
       <div className="container-main max-w-2xl">
@@ -107,20 +168,102 @@ const EditProfile = () => {
           </p>
         </div>
 
-        {/* Profile Card Header */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-6 flex items-center gap-4">
-          <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center text-white text-2xl font-bold shadow-md">
-            {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-          </div>
-          <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-bold text-gray-900 truncate">{user?.name}</h2>
-            <p className="text-sm text-gray-400 truncate">{user?.email}</p>
-            <div className="mt-1">
-              <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 capitalize">
-                {user?.role || 'Student'}
-              </span>
+        {/* ─── Profile Card Header with Picture ────────────────────────────── */}
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-6">
+          <div className="flex items-center gap-5">
+            {/* Avatar with camera overlay */}
+            <div className="relative group flex-shrink-0">
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="w-20 h-20 rounded-2xl overflow-hidden cursor-pointer ring-4 ring-gray-100 group-hover:ring-blue-100 transition-all shadow-md"
+              >
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt={user?.name}
+                    className="w-full h-full object-cover"
+                    onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
+                  />
+                ) : null}
+                <div
+                  className={`w-full h-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white text-2xl font-bold ${avatarSrc ? 'hidden' : ''}`}
+                  style={{ display: avatarSrc ? 'none' : 'flex' }}
+                >
+                  {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                </div>
+              </div>
+
+              {/* Camera overlay icon */}
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="absolute inset-0 rounded-2xl bg-black/0 group-hover:bg-black/30 flex items-center justify-center cursor-pointer transition-all"
+              >
+                <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 backdrop-blur-sm rounded-full p-2 shadow-md">
+                  <svg className="w-4 h-4 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </div>
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => handlePicSelect(e.target.files[0])}
+                className="hidden"
+                id="profile-pic-input"
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <h2 className="text-lg font-bold text-gray-900 truncate">{user?.name}</h2>
+              <p className="text-sm text-gray-400 truncate">{user?.email}</p>
+              <div className="mt-1">
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 capitalize">
+                  {user?.role || 'Student'}
+                </span>
+              </div>
             </div>
           </div>
+
+          {/* Profile pic action bar — shown when a new pic is selected */}
+          {picFile && (
+            <div className="mt-4 flex items-center gap-3 animate-fadeIn">
+              <button
+                onClick={handlePicUpload}
+                disabled={picLoading}
+                className="btn-primary text-sm py-2 px-5"
+              >
+                {picLoading ? <div className="spinner w-4 h-4" /> : 'Save Photo'}
+              </button>
+              <button
+                onClick={removePicPreview}
+                className="btn-secondary text-sm py-2 px-4"
+              >
+                Cancel
+              </button>
+              <span className="text-xs text-gray-400 truncate">{picFile.name}</span>
+            </div>
+          )}
+
+          {picSuccess && (
+            <div className="mt-4 bg-green-50 border border-green-200 text-green-700 px-4 py-2.5 rounded-xl text-sm flex items-center gap-2 animate-fadeIn">
+              <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              {picSuccess}
+            </div>
+          )}
+
+          {picError && (
+            <div className="mt-4 bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-xl text-sm flex items-center gap-2">
+              <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              {picError}
+            </div>
+          )}
         </div>
 
         {/* Section 1: Change Name */}
