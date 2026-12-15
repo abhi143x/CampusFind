@@ -25,9 +25,12 @@ const markNotificationRead = async (req, res) => {
     );
     if (!notification) {
       const exists = await Notification.exists({ _id: req.params.id, recipient: req.user.id });
-      return res.status(exists ? 200 : 404).json(exists ? { message: 'Notification already read.' } : { message: 'Notification not found.' });
+      if (!exists) return res.status(404).json({ message: 'Notification not found.' });
+      const unreadCount = await Notification.countDocuments({ recipient: req.user.id, readAt: null });
+      return res.json({ message: 'Notification already read.', unreadCount });
     }
-    res.json(notification);
+    const unreadCount = await Notification.countDocuments({ recipient: req.user.id, readAt: null });
+    res.json({ notification, unreadCount });
   } catch (error) {
     console.error('Mark notification read error:', error.message);
     res.status(500).json({ message: 'Failed to update notification.' });
@@ -37,7 +40,8 @@ const markNotificationRead = async (req, res) => {
 const markAllNotificationsRead = async (req, res) => {
   try {
     const result = await Notification.updateMany({ recipient: req.user.id, readAt: null }, { $set: { readAt: new Date() } });
-    res.json({ modifiedCount: result.modifiedCount });
+    const unreadCount = await Notification.countDocuments({ recipient: req.user.id, readAt: null });
+    res.json({ modifiedCount: result.modifiedCount, unreadCount });
   } catch (error) {
     console.error('Mark all notifications read error:', error.message);
     res.status(500).json({ message: 'Failed to update notifications.' });

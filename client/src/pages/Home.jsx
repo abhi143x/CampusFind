@@ -80,7 +80,7 @@ const Home = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* ─── Hero Section ───────────────────────────────────────────────────── */}
-      <section className="relative bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 text-white overflow-hidden">
+      <section className="home-hero relative bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 text-white overflow-hidden">
         {/* Background decoration */}
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-0 w-96 h-96 bg-white rounded-full -translate-x-1/2 -translate-y-1/2"></div>
@@ -88,27 +88,27 @@ const Home = () => {
         </div>
 
         <div className="container-main py-16 relative z-10">
-          <div className="max-w-3xl mx-auto text-center">
+          <div className="max-w-4xl mx-auto text-center">
             {/* Badge */}
             <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-4 py-1.5 text-sm font-medium mb-6">
               <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
-              Campus Lost & Found System
+              CAMPUS COMMUNITY · LOST & FOUND
             </div>
 
             {/* Main Heading */}
             <h1 className="text-4xl md:text-5xl font-bold mb-4 leading-tight">
               Lost Something on Campus?
               <br />
-              <span className="text-yellow-300">We'll Help You Find It.</span>
+              <span className="text-yellow-300">We’ll Help You <span className="text-crimson">Find It.</span></span>
             </h1>
 
             <p className="text-blue-100 text-lg mb-8 max-w-xl mx-auto">
-              Browse reported lost and found items. Report what you've lost or found on campus — connecting students and staff.
+              Report lost items, discover found belongings and reconnect with what matters on your campus.
             </p>
 
             {/* Search Bar */}
             <div className="flex justify-center">
-              <SearchBar onSearch={setSearch} placeholder="Try: black wallet lost near the library yesterday..." />
+              <SearchBar onSearch={setSearch} placeholder="Search for a lost item, place or category…" />
             </div>
 
             {/* Stats Row */}
@@ -135,9 +135,9 @@ const Home = () => {
       {/* ─── Filter Row ─────────────────────────────────────────────────────── */}
       <section className="bg-white border-b border-gray-100 shadow-sm sticky top-16 z-40">
         <div className="container-main py-4">
-          <div className="flex flex-wrap gap-3 items-center">
+          <div className="filter-toolbar flex flex-wrap gap-3 items-center">
             {/* Type Filter */}
-            <div className="flex items-center gap-1.5">
+            <div className="filter-group filter-type flex items-center gap-1.5">
               <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Type:</label>
               <div className="flex gap-1">
                 {[
@@ -162,7 +162,7 @@ const Home = () => {
             </div>
 
             {/* Category Filter */}
-            <div className="flex items-center gap-1.5">
+            <div className="filter-group filter-category flex items-center gap-1.5">
               <label htmlFor="category-filter" className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Category:</label>
               <select
                 id="category-filter"
@@ -178,7 +178,7 @@ const Home = () => {
             </div>
 
             {/* Status Filter */}
-            <div className="flex items-center gap-1.5">
+            <div className="filter-group filter-status flex items-center gap-1.5">
               <label htmlFor="status-filter" className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Status:</label>
               <select
                 id="status-filter"
@@ -194,9 +194,9 @@ const Home = () => {
               </select>
             </div>
 
-            <input aria-label="Filter by campus location" value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} placeholder="Location" className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 w-36 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            <label className="flex items-center gap-1 text-xs text-gray-500">From <input aria-label="Reports from date" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="text-sm border border-gray-200 rounded-lg px-2 py-1.5 text-gray-700" /></label>
-            <label className="flex items-center gap-1 text-xs text-gray-500">To <input aria-label="Reports to date" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="text-sm border border-gray-200 rounded-lg px-2 py-1.5 text-gray-700" /></label>
+            <input aria-label="Filter by campus location" value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} placeholder="Location" className="filter-location text-sm border border-gray-200 rounded-lg px-3 py-1.5 w-36 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label className="filter-date flex items-center gap-1 text-xs text-gray-500">From <input aria-label="Reports from date" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="text-sm border border-gray-200 rounded-lg px-2 py-1.5 text-gray-700" /></label>
+            <label className="filter-date flex items-center gap-1 text-xs text-gray-500">To <input aria-label="Reports to date" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="text-sm border border-gray-200 rounded-lg px-2 py-1.5 text-gray-700" /></label>
 
             {/* Active filter count */}
             {(selectedType || selectedCategory || selectedStatus || selectedLocation || dateFrom || dateTo || search) && (
