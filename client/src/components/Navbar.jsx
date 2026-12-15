@@ -4,6 +4,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../api/axios';
 
 const Navbar = () => {
   const { user, isAuth, logout } = useAuth();
@@ -12,7 +13,34 @@ const Navbar = () => {
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const dropdownRef = useRef(null);
+  const notificationRef = useRef(null);
+  const mobileNotificationRef = useRef(null);
+
+  const loadNotifications = async () => {
+    if (!isAuth) return;
+    try {
+      const { data } = await api.get('/notifications?limit=8');
+      setNotifications(data.notifications);
+      setUnreadCount(data.unreadCount);
+    } catch (error) {
+      console.error('Notification load error:', error.message);
+    }
+  };
+
+  useEffect(() => {
+    if (!isAuth) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return undefined;
+    }
+    loadNotifications();
+    const interval = window.setInterval(loadNotifications, 60000);
+    return () => window.clearInterval(interval);
+  }, [isAuth, user?.id]);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -20,6 +48,8 @@ const Navbar = () => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setDropdownOpen(false);
       }
+      if (notificationRef.current && !notificationRef.current.contains(event.target)) setNotificationOpen(false);
+      if (mobileNotificationRef.current && !mobileNotificationRef.current.contains(event.target)) setNotificationOpen(false);
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -56,6 +86,17 @@ const Navbar = () => {
           {/* ─── Right Side: Profile Dropdown or Auth Buttons ──────────────── */}
           <div className="hidden md:flex items-center gap-3">
             {isAuth ? (
+              <>
+              <div className="relative" ref={notificationRef}>
+                <button type="button" onClick={() => { setNotificationOpen((open) => !open); loadNotifications(); }} aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={notificationOpen} className="relative p-2.5 rounded-full border border-gray-200 hover:bg-gray-50 text-gray-600">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.7V5a2 2 0 10-4 0v.3A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                  {unreadCount > 0 && <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+                </button>
+                {notificationOpen && <div className="absolute right-0 mt-2 w-[min(24rem,calc(100vw-2rem))] bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between"><div><p className="font-bold text-gray-900">Notifications</p><p className="text-xs text-gray-500">{unreadCount} unread</p></div>{unreadCount > 0 && <button type="button" onClick={async () => { await api.patch('/notifications/read-all'); setNotifications((current) => current.map((item) => ({ ...item, readAt: item.readAt || new Date().toISOString() }))); setUnreadCount(0); }} className="text-xs text-blue-600 font-semibold hover:underline">Mark all read</button>}</div>
+                  <div className="max-h-96 overflow-y-auto">{notifications.length ? notifications.map((notification) => <button type="button" key={notification._id} onClick={async () => { if (!notification.readAt) { await api.patch(`/notifications/${notification._id}/read`); setNotifications((current) => current.map((item) => item._id === notification._id ? { ...item, readAt: new Date().toISOString() } : item)); setUnreadCount((count) => Math.max(0, count - 1)); } setNotificationOpen(false); if (notification.item?._id) navigate(`/items/${notification.item._id}`); }} className={`w-full text-left px-4 py-3 border-b border-gray-50 hover:bg-blue-50 ${notification.readAt ? 'bg-white' : 'bg-blue-50/50'}`}><div className="flex gap-2"><span className={`mt-1.5 w-2 h-2 shrink-0 rounded-full ${notification.readAt ? 'bg-transparent' : 'bg-blue-600'}`} /><span className="min-w-0"><span className="block text-sm font-semibold text-gray-800">{notification.title}</span><span className="block text-xs text-gray-500 mt-0.5">{notification.message}</span><span className="block text-[11px] text-gray-400 mt-1">{new Date(notification.createdAt).toLocaleString()}</span></span></div></button>) : <p className="p-6 text-sm text-gray-400 text-center">You’re all caught up.</p>}</div>
+                </div>}
+              </div>
               <div className="relative" ref={dropdownRef}>
                 {/* Profile Trigger Button */}
                 <button
@@ -160,6 +201,7 @@ const Navbar = () => {
                   </div>
                 )}
               </div>
+              </>
             ) : (
               <div className="flex items-center gap-2">
                 <Link to="/login" className="btn-secondary text-sm py-2 px-4">
@@ -173,6 +215,16 @@ const Navbar = () => {
           </div>
 
           {/* ─── Mobile Menu Toggle ────────────────────────────────────────── */}
+          {isAuth && <div className="md:hidden relative" ref={mobileNotificationRef}>
+            <button type="button" onClick={() => { setNotificationOpen((open) => !open); loadNotifications(); }} aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} className="relative p-2 rounded-lg text-gray-600 hover:bg-gray-100">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.7V5a2 2 0 10-4 0v.3A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+              {unreadCount > 0 && <span className="absolute top-0 right-0 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+            </button>
+            {notificationOpen && <div className="absolute right-0 top-12 w-[min(24rem,calc(100vw-2rem))] bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
+              <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between"><p className="font-bold text-gray-900">Notifications <span className="text-xs text-gray-500">({unreadCount} unread)</span></p>{unreadCount > 0 && <button type="button" onClick={async () => { await api.patch('/notifications/read-all'); setNotifications((current) => current.map((item) => ({ ...item, readAt: item.readAt || new Date().toISOString() }))); setUnreadCount(0); }} className="text-xs text-blue-600 font-semibold">Mark all read</button>}</div>
+              <div className="max-h-80 overflow-y-auto">{notifications.length ? notifications.map((notification) => <button type="button" key={notification._id} onClick={async () => { if (!notification.readAt) { await api.patch(`/notifications/${notification._id}/read`); setNotifications((current) => current.map((item) => item._id === notification._id ? { ...item, readAt: new Date().toISOString() } : item)); setUnreadCount((count) => Math.max(0, count - 1)); } setNotificationOpen(false); if (notification.item?._id) navigate(`/items/${notification.item._id}`); }} className={`w-full text-left px-4 py-3 border-b border-gray-50 ${notification.readAt ? 'bg-white' : 'bg-blue-50/50'}`}><span className="block text-sm font-semibold text-gray-800">{notification.title}</span><span className="block text-xs text-gray-500 mt-0.5">{notification.message}</span><span className="block text-[11px] text-gray-400 mt-1">{new Date(notification.createdAt).toLocaleString()}</span></button>) : <p className="p-6 text-sm text-gray-400 text-center">You’re all caught up.</p>}</div>
+            </div>}
+          </div>}
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
             className="md:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-colors"

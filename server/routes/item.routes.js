@@ -5,9 +5,13 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth.middleware');
 const { uploadItemImage } = require('../middleware/upload.middleware');
+const { aiRateLimit } = require('../middleware/ai-rate-limit.middleware');
 const {
   getAllItems,
   getItemById,
+  getMyItems,
+  semanticSearchItems,
+  categorizeItem,
   createItem,
   updateItem,
   deleteItem,
@@ -16,6 +20,9 @@ const {
 
 // GET  /api/items       — List all items (with optional query filters)
 router.get('/', getAllItems);
+router.get('/mine', protect, getMyItems);
+router.get('/semantic-search', aiRateLimit, semanticSearchItems);
+router.post('/suggest-category', protect, aiRateLimit, categorizeItem);
 
 // POST /api/items       — Create new item report (requires auth)
 router.post('/', protect, uploadItemImage, createItem);

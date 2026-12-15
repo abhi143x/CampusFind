@@ -214,6 +214,10 @@ const ItemDetail = () => {
                       {formatDate(item.date)}
                     </div>
                   </div>
+                  {item.color && <div className="bg-gray-50 rounded-xl p-4">
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Color</p>
+                    <p className="text-gray-800 font-medium">{item.color}</p>
+                  </div>}
                   <div className="bg-gray-50 rounded-xl p-4">
                     <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Reported By</p>
                     <div className="flex items-center gap-2 text-gray-800 font-medium">

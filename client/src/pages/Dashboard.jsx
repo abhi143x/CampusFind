@@ -53,6 +53,7 @@ const Dashboard = () => {
   const [myClaims, setMyClaims] = useState([]);
   const [incomingClaims, setIncomingClaims] = useState([]); // claims ON my found items
   const [incomingInsights, setIncomingInsights] = useState([]); // information ON my lost items
+  const [overview, setOverview] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
@@ -62,12 +63,9 @@ const Dashboard = () => {
 
   // ─── Fetch My Items ─────────────────────────────────────────────────────────
   const fetchMyItems = async () => {
-    const res = await api.get('/items');
-    const mine = res.data.filter(
-      (item) => item.reportedBy?._id === user.id || item.reportedBy === user.id
-    );
-    setMyItems(mine);
-    return mine;
+    const res = await api.get('/items/mine');
+    setMyItems(res.data);
+    return res.data;
   };
 
   // ─── Fetch All Claims on My Items (Incoming) ────────────────────────────────
@@ -113,7 +111,10 @@ const Dashboard = () => {
     const load = async () => {
       setLoading(true);
       try {
-        const [mine] = await Promise.all([fetchMyItems(), fetchMyClaims(), fetchIncomingInsights()]);
+        const [mine, , , dashboard] = await Promise.all([
+          fetchMyItems(), fetchMyClaims(), fetchIncomingInsights(), api.get('/dashboard'),
+        ]);
+        setOverview(dashboard.data);
         await fetchIncomingClaims(mine);
       } catch (err) {
         console.error('Dashboard load error:', err.message);
@@ -209,21 +210,25 @@ const Dashboard = () => {
               Welcome back, <span className="font-semibold text-gray-700">{user?.name}</span> 👋
             </p>
           </div>
-          <Link to="/report" className="btn-primary self-start sm:self-auto">
+          <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          <Link to="/report?type=lost" className="btn-secondary self-start sm:self-auto">＋ Report Lost</Link>
+          <Link to="/report?type=found" className="btn-primary self-start sm:self-auto">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Report New Item
+            Report Found
           </Link>
+          </div>
         </div>
 
         {/* ── Stats ──────────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           {[
-            { label: 'Items Reported', value: myItems.length, icon: '📦' },
-            { label: 'Open Reports', value: myItems.filter((i) => i.status === 'open').length, icon: '🔍' },
-            { label: 'Claimed / Closed', value: myItems.filter((i) => i.status === 'claimed' || i.status === 'closed').length, icon: '✅' },
-            { label: 'Helpful Insights', value: incomingInsights.length, icon: '💡', highlight: incomingInsights.length > 0 },
+            { label: 'Lost Reports', value: overview?.stats.totalLost ?? 0, icon: '🔎' },
+            { label: 'Found Reports', value: overview?.stats.totalFound ?? 0, icon: '📦' },
+            { label: 'Active Reports', value: overview?.stats.active ?? 0, icon: '🟢' },
+            { label: 'Successful Recoveries', value: overview?.stats.recoveries ?? 0, icon: '✅' },
+            { label: 'Pending Claims', value: overview?.stats.pendingClaims ?? 0, icon: '📬', highlight: (overview?.stats.pendingClaims ?? 0) > 0 },
           ].map(({ label, value, icon, highlight }) => (
             <div
               key={label}
@@ -241,6 +246,22 @@ const Dashboard = () => {
             </div>
           ))}
         </div>
+
+        <section className="grid lg:grid-cols-3 gap-4 mb-8" aria-label="Recent dashboard activity">
+          <ActivityPanel title="Recent reports" empty="Your recent lost and found reports will appear here." items={overview?.recentReports || []}>
+            {(item) => <Link key={item._id} to={`/items/${item._id}`} className="flex items-center justify-between gap-3 py-2.5 border-b last:border-0 border-gray-100">
+              <span className="min-w-0"><span className="block font-semibold text-gray-800 truncate">{item.title}</span><span className="text-xs text-gray-400">{item.type} · {formatDate(item.createdAt)}</span></span><Badge type="status" value={item.status} />
+            </Link>}
+          </ActivityPanel>
+          <ActivityPanel title="Claim activity" empty="Ownership claim updates will appear here." items={overview?.recentClaims || []}>
+            {(claim) => <div key={claim._id} className="py-2.5 border-b last:border-0 border-gray-100"><p className="font-semibold text-gray-800 truncate">{claim.item?.title || 'Item claim'}</p><p className="text-xs text-gray-500">{claim.activity === 'received' ? `Claim from ${claim.claimedBy?.name || 'a student'}` : 'You submitted a claim'} · {formatDate(claim.createdAt)}</p><div className="mt-1"><Badge type="status" value={claim.status} /></div></div>}
+          </ActivityPanel>
+          <ActivityPanel title="Community sightings" empty="Sightings on your lost reports will appear here." items={overview?.recentSightings || []}>
+            {(insight) => <div key={insight._id} className="py-2.5 border-b last:border-0 border-gray-100"><p className="font-semibold text-gray-800 truncate">{insight.item?.title || 'Lost item'}</p><p className="text-xs text-gray-500">Seen near {insight.location} · {formatDate(insight.createdAt)}</p><p className="text-xs text-gray-600 mt-1 line-clamp-2">{insight.message}</p></div>}
+          </ActivityPanel>
+        </section>
+
+        <MatchPanel matches={overview?.suggestedMatches || []} />
 
         {/* ── Tabs Card ──────────────────────────────────────────────────── */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-md overflow-hidden">
@@ -643,6 +664,24 @@ const EmptyState = ({ icon, title, desc, action }) => (
     <p className="text-gray-400 mb-5 text-sm">{desc}</p>
     {action}
   </div>
+);
+
+const ActivityPanel = ({ title, items, empty, children }) => (
+  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 min-h-52">
+    <h2 className="font-bold text-gray-900 mb-2">{title}</h2>
+    {items.length ? <div>{items.map(children)}</div> : <p className="text-sm text-gray-400 py-5">{empty}</p>}
+  </div>
+);
+
+const MatchPanel = ({ matches }) => (
+  <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-8" aria-label="AI suggested report matches">
+    <div className="flex items-center justify-between mb-3"><div><h2 className="font-bold text-gray-900">Suggested matches</h2><p className="text-xs text-gray-500 mt-0.5">AI compares item details, color, category, campus location, and date.</p></div><span className="text-xs font-bold text-blue-700 bg-blue-50 rounded-full px-2.5 py-1">{matches.length}</span></div>
+    {matches.length ? <div className="grid md:grid-cols-2 gap-3">{matches.map((match) => <div key={match._id} className="rounded-xl border border-gray-100 p-4">
+      <div className="flex items-center justify-between gap-3 mb-3"><span className="text-xs text-gray-500">{Math.round(match.score * 100)}% match</span><span className="text-[11px] text-gray-400">{match.factors?.category ? 'Category match' : 'Semantic match'}</span></div>
+      <div className="grid grid-cols-2 gap-2"><Link to={`/items/${match.lostItem?._id}`} className="text-sm text-blue-700 hover:underline truncate">Lost: {match.lostItem?.title || 'Report'}</Link><Link to={`/items/${match.foundItem?._id}`} className="text-sm text-green-700 hover:underline truncate">Found: {match.foundItem?.title || 'Report'}</Link></div>
+      <p className="text-xs text-gray-400 mt-2">{match.lostItem?.location} · {match.foundItem?.location}</p>
+    </div>)}</div> : <p className="text-sm text-gray-400 py-4">No likely matches yet. We’ll compare reports as new details are added.</p>}
+  </section>
 );
 
 export default Dashboard;

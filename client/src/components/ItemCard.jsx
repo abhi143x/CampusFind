@@ -54,6 +54,7 @@ const ItemCard = ({ item }) => {
     _id,
     title,
     description,
+    color,
     category,
     type,
     location,
@@ -61,6 +62,7 @@ const ItemCard = ({ item }) => {
     status,
     image,
     reportedBy,
+    similarityScore,
   } = item;
 
   // Status badge class mapping
@@ -120,6 +122,7 @@ const ItemCard = ({ item }) => {
             {category || 'Other'}
           </span>
         </div>
+        {Number.isFinite(similarityScore) && <div className="text-xs font-semibold text-green-700 mb-2">AI similarity · {Math.round(similarityScore * 100)}%</div>}
 
         {/* Title */}
         <h3 className="font-bold text-gray-900 text-lg mb-1.5 line-clamp-1 group-hover:text-blue-600 transition-colors">
@@ -146,6 +149,7 @@ const ItemCard = ({ item }) => {
             </svg>
             <span>{formatDate(date)}</span>
           </div>
+          {color && <div className="text-xs text-gray-500">Color: <span className="font-medium text-gray-700">{color}</span></div>}
           {reportedBy?.name && (
             <div className="flex items-center gap-1.5 text-gray-500 text-sm">
               <svg className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

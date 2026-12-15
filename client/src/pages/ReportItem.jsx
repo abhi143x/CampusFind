@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 
-const CATEGORIES = ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Other'];
+const CATEGORIES = ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Accessories', 'Personal Belongings', 'Education', 'Other'];
 
 const ReportItem = () => {
   const navigate = useNavigate();
@@ -17,8 +17,11 @@ const ReportItem = () => {
   const [formData, setFormData] = useState({
     title: '',
     description: '',
+    color: '',
     category: 'Other',
-    type: 'lost',
+    type: ['lost', 'found'].includes(new URLSearchParams(window.location.search).get('type'))
+      ? new URLSearchParams(window.location.search).get('type')
+      : 'lost',
     location: '',
     date: new Date().toISOString().split('T')[0], // Today's date as default
   });
@@ -28,10 +31,34 @@ const ReportItem = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [suggestingCategory, setSuggestingCategory] = useState(false);
+  const [categorySuggestion, setCategorySuggestion] = useState('');
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    if (e.target.name === 'category') setCategorySuggestion('');
     if (error) setError('');
+  };
+
+  const handleSuggestCategory = async () => {
+    if (!formData.title.trim()) {
+      setError('Enter an item title before asking AI to suggest a category.');
+      return;
+    }
+    setSuggestingCategory(true);
+    setError('');
+    try {
+      const { data } = await api.post('/items/suggest-category', {
+        title: formData.title,
+        description: formData.description,
+      });
+      setFormData((current) => ({ ...current, category: data.category, color: data.color || current.color }));
+      setCategorySuggestion(`Gemini suggests ${data.category}. You can change it below.`);
+    } catch (err) {
+      setError(err.response?.data?.message || 'AI suggestions are unavailable. Choose a category manually.');
+    } finally {
+      setSuggestingCategory(false);
+    }
   };
 
   // ─── Image Handlers ──────────────────────────────────────────────────────────
@@ -94,6 +121,7 @@ const ReportItem = () => {
       const payload = new FormData();
       payload.append('title', formData.title);
       payload.append('description', formData.description);
+      payload.append('color', formData.color);
       payload.append('category', formData.category);
       payload.append('type', formData.type);
       payload.append('location', formData.location);
@@ -212,7 +240,12 @@ const ReportItem = () => {
 
             {/* Category */}
             <div>
-              <label htmlFor="item-category" className="label">Category</label>
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="item-category" className="label">Category</label>
+                <button type="button" onClick={handleSuggestCategory} disabled={suggestingCategory} className="text-xs font-semibold text-blue-600 hover:text-blue-800 disabled:opacity-50">
+                  {suggestingCategory ? 'Suggesting…' : '✨ Suggest with AI'}
+                </button>
+              </div>
               <select
                 id="item-category"
                 name="category"
@@ -224,6 +257,12 @@ const ReportItem = () => {
                   <option key={cat} value={cat}>{cat}</option>
                 ))}
               </select>
+              {categorySuggestion && <p className="text-xs text-green-700 mt-1">{categorySuggestion}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="item-color" className="label">Color <span className="font-normal text-gray-400">(optional)</span></label>
+              <input id="item-color" name="color" value={formData.color} onChange={handleChange} maxLength={80} placeholder="e.g. black, navy blue, silver" className="input" />
             </div>
 
             {/* Description */}

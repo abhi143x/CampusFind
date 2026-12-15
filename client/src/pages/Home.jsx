@@ -7,7 +7,7 @@ import ItemCard from '../components/ItemCard';
 import SearchBar from '../components/SearchBar';
 
 // Available categories matching the backend enum
-const CATEGORIES = ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Other'];
+const CATEGORIES = ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Accessories', 'Personal Belongings', 'Education', 'Other'];
 
 const Home = () => {
   const [items, setItems] = useState([]);
@@ -19,6 +19,11 @@ const Home = () => {
   const [selectedType, setSelectedType] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
+  const [selectedLocation, setSelectedLocation] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [searchMode, setSearchMode] = useState('keyword');
+  const [searchNotice, setSearchNotice] = useState('');
 
   // ─── Fetch Items ──────────────────────────────────────────────────────────
   const fetchItems = useCallback(async () => {
@@ -27,21 +32,40 @@ const Home = () => {
     try {
       // Build query params from filter state
       const params = {};
-      if (search) params.search = search;
       if (selectedType) params.type = selectedType;
       if (selectedCategory) params.category = selectedCategory;
       if (selectedStatus) params.status = selectedStatus;
+      if (selectedLocation) params.location = selectedLocation;
+      if (dateFrom) params.dateFrom = dateFrom;
+      if (dateTo) params.dateTo = dateTo;
 
+      if (search.trim()) {
+        try {
+          const response = await api.get('/items/semantic-search', { params: { ...params, q: search.trim() } });
+          setItems(response.data.items);
+          setSearchMode('semantic');
+          setSearchNotice('');
+          return;
+        } catch (semanticError) {
+          const fallback = await api.get('/items', { params: { ...params, search: search.trim() } });
+          setItems(fallback.data);
+          setSearchMode('keyword');
+          const reason = semanticError.response?.data?.message;
+          setSearchNotice(`${reason || 'AI search is unavailable.'} Showing keyword and common item-name matches.`);
+          return;
+        }
+      }
       const response = await api.get('/items', { params });
       setItems(response.data);
-      console.log(`📋 Loaded ${response.data.length} items`);
+      setSearchMode('keyword');
+      setSearchNotice('');
     } catch (err) {
       setError('Failed to load items. Please try again.');
       console.error('❌ Fetch items error:', err.message);
     } finally {
       setLoading(false);
     }
-  }, [search, selectedType, selectedCategory, selectedStatus]);
+  }, [search, selectedType, selectedCategory, selectedStatus, selectedLocation, dateFrom, dateTo]);
 
   // Re-fetch whenever any filter changes
   useEffect(() => {
@@ -84,7 +108,7 @@ const Home = () => {
 
             {/* Search Bar */}
             <div className="flex justify-center">
-              <SearchBar onSearch={setSearch} placeholder="Search by title or description..." />
+              <SearchBar onSearch={setSearch} placeholder="Try: black wallet lost near the library yesterday..." />
             </div>
 
             {/* Stats Row */}
@@ -170,13 +194,20 @@ const Home = () => {
               </select>
             </div>
 
+            <input aria-label="Filter by campus location" value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} placeholder="Location" className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 w-36 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label className="flex items-center gap-1 text-xs text-gray-500">From <input aria-label="Reports from date" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="text-sm border border-gray-200 rounded-lg px-2 py-1.5 text-gray-700" /></label>
+            <label className="flex items-center gap-1 text-xs text-gray-500">To <input aria-label="Reports to date" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="text-sm border border-gray-200 rounded-lg px-2 py-1.5 text-gray-700" /></label>
+
             {/* Active filter count */}
-            {(selectedType || selectedCategory || selectedStatus || search) && (
+            {(selectedType || selectedCategory || selectedStatus || selectedLocation || dateFrom || dateTo || search) && (
               <button
                 onClick={() => {
                   setSelectedType('');
                   setSelectedCategory('');
                   setSelectedStatus('');
+                  setSelectedLocation('');
+                  setDateFrom('');
+                  setDateTo('');
                   setSearch('');
                 }}
                 className="ml-auto text-sm text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
@@ -200,6 +231,7 @@ const Home = () => {
             {search && <span> for "<em>{search}</em>"</span>}
           </p>
         )}
+        {!loading && !error && search && <p className="text-xs text-gray-500 -mt-4 mb-5">{searchMode === 'semantic' ? '✨ Results ranked by Gemini semantic similarity.' : searchMode === 'hybrid' ? '✨ Gemini-ranked results plus common item-name matches.' : searchMode === 'keyword_fallback' ? 'Common item-name matches (reports may need embedding backfill).' : searchNotice || 'Keyword results.'}</p>}
 
         {/* Loading State */}
         {loading && (

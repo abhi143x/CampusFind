@@ -4,6 +4,8 @@
 const Claim = require('../models/Claim');
 const Item = require('../models/Item');
 const mongoose = require('mongoose');
+const { notify } = require('../services/notifications');
+const ItemMatch = require('../models/ItemMatch');
 
 // ─── Create Claim ─────────────────────────────────────────────────────────────
 // POST /api/claims (protected)
@@ -49,6 +51,10 @@ const createClaim = async (req, res) => {
       item: itemId,
       claimedBy: req.user.id,
       message: message || '',
+    });
+    await notify(item.reportedBy, {
+      type: 'claim_submitted', title: 'New ownership claim',
+      message: `A student submitted a claim for “${item.title}”.`, item: item._id, claim: claim._id,
     });
 
     console.log(`📋 New claim created by ${req.user.email} on item ${itemId}`);
@@ -149,7 +155,9 @@ const updateClaimStatus = async (req, res) => {
     }
 
     // Approval is atomic: exactly one claim wins and all other pending claims close.
+    let autoRejectedClaims = [];
     if (status === 'approved') {
+      autoRejectedClaims = await Claim.find({ item: claim.item._id, _id: { $ne: claim._id }, status: 'pending' }).select('_id claimedBy');
       const session = await mongoose.startSession();
       try {
         await session.withTransaction(async () => {
@@ -164,6 +172,12 @@ const updateClaimStatus = async (req, res) => {
             error.statusCode = 409;
             throw error;
           }
+
+          await ItemMatch.updateMany(
+            { $or: [{ lostItem: claim.item._id }, { foundItem: claim.item._id }], status: 'suggested' },
+            { $set: { status: 'stale' } },
+            { session }
+          );
 
           await Claim.updateOne({ _id: claim._id, status: 'pending' }, { $set: { status: 'approved' } }, { session });
           await Claim.updateMany(
@@ -180,6 +194,24 @@ const updateClaimStatus = async (req, res) => {
       claim.status = 'rejected';
       await claim.save();
       console.log(`❌ Claim rejected for item: "${claim.item.title}"`);
+    }
+
+    await notify(claim.claimedBy, {
+      type: status === 'approved' ? 'claim_approved' : 'claim_rejected',
+      title: `Claim ${status}`,
+      message: `Your claim for “${claim.item.title}” was ${status}.`, item: claim.item._id, claim: claim._id,
+    });
+    if (status === 'approved') {
+      await notify(claim.item.reportedBy, {
+        type: 'report_status', title: 'Report marked as recovered',
+        message: `“${claim.item.title}” was marked as claimed after an ownership claim was approved.`,
+        item: claim.item._id, claim: claim._id,
+      });
+      await Promise.all(autoRejectedClaims.map((otherClaim) => notify(otherClaim.claimedBy, {
+        type: 'claim_rejected', title: 'Claim rejected',
+        message: `Your claim for “${claim.item.title}” was closed because another claim was approved.`,
+        item: claim.item._id, claim: otherClaim._id,
+      })));
     }
 
     const updated = await Claim.findById(claim._id)

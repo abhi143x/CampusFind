@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Insight = require('../models/Insight');
 const Item = require('../models/Item');
+const { notify } = require('../services/notifications');
 
 // POST /api/insights
 const createInsight = async (req, res) => {
@@ -29,6 +30,10 @@ const createInsight = async (req, res) => {
       location,
       seenAt,
       message,
+    });
+    await notify(item.reportedBy, {
+      type: 'sighting', title: 'New community sighting',
+      message: `Someone shared an update about “${item.title}” near ${location}.`, item: item._id,
     });
     const populated = await Insight.findById(insight._id)
       .populate('item', 'title type status')

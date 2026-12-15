@@ -1,5 +1,6 @@
 {
   "watch": [
+    ".env",
     "controllers",
     "models",
     "routes",
@@ -7,7 +8,7 @@
     "config",
     "index.js"
   ],
-  "ext": "js,json",
+  "ext": "js,json,env",
   "ignore": [
     "node_modules"
   ]

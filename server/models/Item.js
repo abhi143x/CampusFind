@@ -20,9 +20,12 @@ const itemSchema = new mongoose.Schema({
   // Category for filtering and organization
   category: {
     type: String,
-    enum: ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Other'],
+    enum: ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Accessories', 'Personal Belongings', 'Education', 'Other'],
     default: 'Other',
   },
+
+  // Explicit or AI-suggested color detail
+  color: { type: String, trim: true, maxlength: 80, default: '' },
 
   // Whether item was lost or found
   type: {
@@ -69,6 +72,12 @@ const itemSchema = new mongoose.Schema({
     type: Date,
     default: Date.now,
   },
+
+  // Kept private from regular item API responses.
+  embedding: { type: [Number], default: undefined, select: false },
+  embeddingTextHash: { type: String, default: null, select: false },
+  embeddingModel: { type: String, default: null, select: false },
+  embeddingStatus: { type: String, enum: ['pending', 'ready', 'failed'], default: 'pending', select: false },
 });
 
 module.exports = mongoose.model('Item', itemSchema);

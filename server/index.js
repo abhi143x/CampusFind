@@ -4,10 +4,11 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const path = require('path');
 const connectDB = require('./config/db');
 
-// Load environment variables from .env file
-dotenv.config();
+// Load server/.env regardless of the working directory used to start Node.
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 // Initialize Express application
 const app = express();
@@ -53,6 +54,8 @@ app.use('/api/claims', require('./routes/claim.routes'));
 
 // Community information about lost-item reports
 app.use('/api/insights', require('./routes/insight.routes'));
+app.use('/api/dashboard', require('./routes/dashboard.routes'));
+app.use('/api/notifications', require('./routes/notification.routes'));
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 
